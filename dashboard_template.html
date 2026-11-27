@@ -259,6 +259,8 @@ function pFund(s) {
       <div class="kv">${fu.overlap.map(o => `<div><small>和 ${esc(o.code)}</small><b>${f(o.pct, 1)}%</b></div>`).join("")}</div>`;
     h += `<h3>配息紀錄</h3><p class="tip">單次殖利率＝配息 ÷ 除息前收盤價。近 12 個月殖利率＝近一年配息合計 ÷ 最新收盤價。</p>${divBlock(dv)}`;
     if (s.code === "00406A") h += `<p class="tip">00406A 是主動式 ETF，持股由經理人調整，前十大持股的變化比被動式 ETF 更值得留意；掩護性買權比例請以中信投信公告為準。</p>`;
+    if (s.code === "00418A") h += `<p class="tip">00418A 是 2026 年 11 月才掛牌的主動式 ETF，交易歷史很短，均線、月營收、近 12 個月殖利率這類需要較長歷史的欄位可能不足或是空的；本基金不配息。</p>`;
+    if (s.code === "00631L") h += `<p class="tip">00631L 是「槓桿型」ETF，追蹤台灣 50 指數單日漲跌幅的兩倍，漲跌都會放大，長期持有可能因為每日重新計算槓桿（複利效果）而偏離指數表現兩倍，波動遠高於一般 ETF，適合短中期操作，不建議套用一般的長期持有策略。</p>`;
     h += `<p class="tip">費用率、折溢價：目前沒有穩定的免費來源，請到投信官網查看。</p>`;
     h += src(`來源：持股 MoneyDJ（資料日 ${esc(ho?.date ?? "—")}，通常每月或每週更新）｜配息 FinMind（證交所）`);
   }
@@ -307,7 +309,7 @@ function pNews(s) {
     s.announce?.length ? `<ul class="news">${s.announce.map(a => `<li><details><summary>${esc(a.title)}<small>${esc(a.date)}${a.rule ? "｜" + esc(a.rule) : ""}</small></summary><p class="tip">${esc(a.desc)}</p></details></li>`).join("")}</ul>` : `<p class="empty">最近一個交易日沒有重大訊息</p>`}
     ${src("來源：證交所 OpenAPI（上市公司每日重大訊息）｜完整歷史請到公開資訊觀測站")}</section>` :
   `<section><h2>ETF 專屬</h2>${s.fund?.div?.upcoming?.length ? `<p class="tip"><b>配息公告：</b>${s.fund.div.upcoming.map(u => `${esc(u.ex)} 除息，每單位 ${f(u.cash, 3)} 元`).join("；")}</p>` : `<p class="tip">目前沒有查到已公告、尚未除息的配息。</p>`}
-    <p class="tip">持股變化請看「基本面」的前十大持股（含資料日期）；規模變化、成分股調整公告請到投信官網查看${s.code === "00406A" ? "，00406A 另外留意經理人持股異動" : ""}。</p></section>`}
+    <p class="tip">持股變化請看「基本面」的前十大持股（含資料日期）；規模變化、成分股調整公告請到投信官網查看${s.code === "00406A" ? "，00406A 另外留意經理人持股異動" : s.code === "00418A" ? "；00418A 是新掛牌 ETF，公告會比較頻繁" : s.code === "00631L" ? "；00631L 是槓桿型 ETF，請特別留意追蹤誤差與單日複利效果的公告" : ""}。</p></section>`}
   <section><h2>美國相關新聞（台灣媒體，所有標的相同）</h2><p class="tip">台灣媒體報導的美國 AI、川普、經濟與熱門時事，只列標題。</p>
   ${usNews()}${src("來源：Google 新聞中文搜尋＋台灣財經媒體 RSS｜只收可信媒體、近 2 天｜「N 家報導」代表多家媒體都有報導")}</section>`;
 }
@@ -500,6 +502,8 @@ function pStrategyBody(strat) {
     cls = isNum(c.bal) && isNum(c.per) && c.per > c.bal ? "warn" : "hit";
   } else msg = `<b>${label(c.n)}尚未觸發</b><br>最新收盤 ${f(c.close)}，觸發價 ${f(c.trig)}，還差 ${isNum(c.diff) ? f(c.diff) + "%" : "—"}。`;
   if (c.reset && c.n < c.TOTAL) msg += `<br>上一批成交後已滿 ${st.gap_reset_days} 個交易日未觸發，參考價改回 H。`;
+  const leverWarn = st.target === "00631L"
+    ? `<div class="status warn"><b>注意：00631L 是槓桿型 ETF</b><br>追蹤台灣 50 指數單日漲跌幅的兩倍，波動遠高於一般 ETF，長期持有會因為每日複利效果偏離指數的兩倍表現。這個「回檔加碼」策略原本是為一般市值型 ETF（如 0050）設計的，套用在槓桿型產品上風險會高很多，請自行評估是否適合。</div>` : "";
 
   // 七批階梯
   let rows = "", prev = null;
@@ -514,6 +518,7 @@ function pStrategyBody(strat) {
   const inp = (id, lab, val, note, step) => `<label class="fld"><small>${lab}</small><input id="${id}" type="number" step="${step}" value="${isNum(val) ? val : ""}" placeholder="請填寫"><i>${note}</i></label>`;
   const ro = (lab, val, note) => `<div class="fld"><small>${lab}</small><div class="ro">${val}</div><i>${note}</i></div>`;
   return `<div class="head"><h1>${esc(sName(c.strat))}</h1><span>${esc(st.target)} ${esc(c.tgt?.name ?? "")}</span><span class="m">回檔加碼｜每月 ${st.reset_day} 號重置，最多 ${c.NB} 批＋最後加碼 1 批</span></div>
+  ${leverWarn}
   <div class="status ${cls}">${msg}</div>
   <section><h2>目前數字</h2><p class="tip">這區由程式自動計算，不能修改。</p><div class="grid4">
     ${ro(`前 ${st.high_days} 個交易日最高收盤（H）`, f(c.H), `最高在 ${esc(c.Hd ?? "—")}`)}
